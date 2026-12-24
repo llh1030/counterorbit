@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>逆轨 COUNTERORBIT</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game" width="1280" height="720"></canvas>
+
+    <div id="ui">
+      <!-- 标题 -->
+      <section class="screen" data-screen="title">
+        <div class="col">
+          <p class="eyebrow">One-button orbit arcade</p>
+          <h1 class="logo"><span class="logo-cn">逆轨</span><span class="logo-en">COUNTERORBIT</span></h1>
+          <p class="tagline">绕着星球飞行，一键反转方向。<br>三幕十五关，三档速度，看你能拿几颗星。</p>
+          <nav class="menu">
+            <button class="item primary" data-act="play"><i>01</i><span>开始</span></button>
+            <button class="item" data-act="how"><i>02</i><span>操作说明</span></button>
+            <button class="item" data-act="settings"><i>03</i><span>设置</span></button>
+            <button class="item" data-act="quit"><i>04</i><span>退出</span></button>
+          </nav>
+          <p class="meta">最高分 <b id="best-score">0</b>　·　最远 <b id="best-wave">0</b> 波　·　星星 <b id="total-stars">0</b> / <span id="max-stars">45</span></p>
+          <p class="foot">v<span id="app-version">–</span>　·　方向键选择 · 回车确认 · F11 全屏</p>
+        </div>
+      </section>
+
+      <!-- 选关：左侧章节与关卡，右侧详情，中间留给星图 -->
+      <section class="screen" data-screen="levels">
+        <div class="lv-left">
+          <button class="back" data-act="title">← 返回</button>
+          <div class="tabs" id="chapter-tabs"></div>
+          <p class="lv-blurb" id="chapter-blurb"></p>
+          <ol class="lv-list" id="level-list"></ol>
+          <p class="lv-hint">↑↓ 选关　←→ 速度　Q E 换幕　回车开始</p>
+        </div>
+        <aside class="lv-right" id="level-detail"></aside>
+      </section>
+
+      <!-- 操作说明 -->
+      <section class="screen" data-screen="how">
+        <div class="sheet">
+          <header><p class="eyebrow">How to play</p><h2>操作说明</h2></header>
+          <div class="how-grid">
+            <div>
+              <h3>操作</h3>
+              <ul class="keys">
+                <li><span class="kbd">空格</span><span class="kbd">左键</span><span class="kbd">J</span><em>逆轨 — 立刻反向</em></li>
+                <li><span class="kbd">A</span><span class="kbd">←</span><em>跃迁到外圈轨道</em></li>
+                <li><span class="kbd">D</span><span class="kbd">→</span><em>跃迁到内圈轨道</em></li>
+                <li><span class="kbd">Shift</span><span class="kbd">右键</span><span class="kbd">K</span><em>过载（能量满时）</em></li>
+                <li><span class="kbd">Esc</span><span class="kbd">P</span><em>暂停</em></li>
+              </ul>
+              <p class="note">手柄：A 逆轨 · 十字键左右 换轨 · X / RB / RT 过载 · Start 暂停</p>
+            </div>
+            <div>
+              <h3>图鉴</h3>
+              <ul class="legend">
+                <li><i class="dot shard"></i><span><b>星屑</b>得分并充能，连续拾取叠加倍率（最高 ×5）</span></li>
+                <li><i class="dot shield"></i><span><b>护盾电池</b>回复 1 点护盾（护盾满时改为 +100 分）</span></li>
+                <li><i class="dot mine"></i><span><b>静止雷</b>碰到扣 1 点护盾</span></li>
+                <li><i class="dot drift"></i><span><b>游走雷</b>沿轨道漂移，注意它的拖尾方向</span></li>
+                <li><i class="dot sector"></i><span><b>脉冲扇区</b>黄光闪烁预警后变红生效</span></li>
+                <li><i class="dot debris"></i><span><b>陨石</b>沿虚线从外圈砸向星球</span></li>
+                <li><i class="dot beam"></i><span><b>扫荡光束</b>盖住两条轨道缓慢旋转，躲到第三条上</span></li>
+              </ul>
+            </div>
+            <div>
+              <h3>规则</h3>
+              <p class="rule">每关收集够指定数量的星屑即过关，护盾（3 点）归零则失败。</p>
+              <h3>星级</h3>
+              <p class="rule">每关有 <b>慢 / 中 / 快</b> 三档速度，对应 1 / 2 / 3 星。速度越快得分倍率越高（×1 / ×1.5 / ×2）；<b>用最快档通关即得三星</b>。通关全部十五关后解锁无尽深渊。</p>
+              <h3>技巧</h3>
+              <p class="rule"><b>过载</b>：6 秒内得分翻倍、磁吸星屑、撞碎障碍。<b>擦弹</b>：贴着雷换轨有额外加分。内圈转得快但更挤。</p>
+            </div>
+          </div>
+          <footer><button class="ghost" data-act="back">返回</button></footer>
+        </div>
+      </section>
+
+      <!-- 设置 -->
+      <section class="screen" data-screen="settings">
+        <div class="sheet narrow">
+          <header><p class="eyebrow">Settings</p><h2>设置</h2></header>
+          <div class="set-list">
+            <label class="set"><span>主音量</span><input type="range" min="0" max="1" step="0.05" data-set="master"><output data-out="master">80%</output></label>
+            <label class="set"><span>音乐</span><input type="range" min="0" max="1" step="0.05" data-set="music"><output data-out="music">50%</output></label>
+            <label class="set"><span>音效</span><input type="range" min="0" max="1" step="0.05" data-set="sfx"><output data-out="sfx">80%</output></label>
+            <label class="set"><span>屏幕震动</span><input type="checkbox" data-set="shake"><i class="check"></i></label>
+            <label class="set"><span>画面闪光</span><input type="checkbox" data-set="flash"><i class="check"></i></label>
+            <label class="set"><span>减少动效</span><input type="checkbox" data-set="calm"><i class="check"></i></label>
+          </div>
+          <footer>
+            <button class="ghost" data-act="check-update" id="btn-update">检查更新</button>
+            <button class="ghost" data-act="fullscreen">切换全屏</button>
+            <button class="ghost danger" data-act="reset" id="btn-reset">重置存档</button>
+            <button class="cta" data-act="back">返回</button>
+          </footer>
+          <p class="foot">存档保存在本机：各关星级与最高分、成就、设置</p>
+        </div>
+      </section>
+
+      <!-- 暂停 -->
+      <section class="screen" data-screen="pause">
+        <div class="col narrow">
+          <p class="eyebrow">Paused</p>
+          <h2>已暂停</h2>
+          <nav class="menu">
+            <button class="item primary" data-act="resume"><i>01</i><span>继续</span></button>
+            <button class="item" data-act="retry"><i>02</i><span>重新开始</span></button>
+            <button class="item" data-act="settings"><i>03</i><span>设置</span></button>
+            <button class="item" data-act="levels"><i>04</i><span>选关</span></button>
+          </nav>
+        </div>
+      </section>
+
+      <!-- 结算 -->
+      <section class="screen" data-screen="result">
+        <div class="col narrow result">
+          <p class="eyebrow" id="res-eyebrow"></p>
+          <h2 id="res-title">关卡完成</h2>
+          <div class="res-stars" id="res-stars"><b></b><b></b><b></b></div>
+          <div class="res-score"><span id="res-score">0</span><em id="res-badge" class="badge">新纪录</em></div>
+          <dl class="res-stats">
+            <div><dt>拾取</dt><dd id="res-pickups">0</dd></div>
+            <div><dt>最长连击</dt><dd id="res-combo">0</dd></div>
+            <div><dt>擦弹</dt><dd id="res-graze">0</dd></div>
+            <div><dt>击碎</dt><dd id="res-kill">0</dd></div>
+            <div><dt>用时</dt><dd id="res-time">0</dd></div>
+            <div><dt>本关最佳</dt><dd id="res-best">0</dd></div>
+          </dl>
+          <div class="res-actions">
+            <button class="cta" data-act="next" id="res-next">下一关</button>
+            <button class="ghost" data-act="retry">重玩</button>
+            <button class="ghost" data-act="levels">选关</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 发现新版本 -->
+      <section class="screen" data-screen="update">
+        <div class="col narrow">
+          <p class="eyebrow">Update available</p>
+          <h2 id="upd-title">发现新版本</h2>
+          <p class="upd-notes" id="upd-notes"></p>
+          <p class="foot" id="upd-cur"></p>
+          <div class="res-actions">
+            <button class="cta" data-act="update-download">下载更新</button>
+            <button class="ghost" data-act="update-later">稍后</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="toast" class="toast"><b>成就解锁</b><span id="toast-text"></span></div>
+  </div>
+
+  <script src="game/config.js"></script>
+  <script src="game/sim.js"></script>
+  <script src="game/bot.js"></script>
+  <script src="game/render.js"></script>
+  <script src="game/audio.js"></script>
+  <script src="game/input.js"></script>
+  <script src="game/ui.js"></script>
+  <script src="game/main.js"></script>
+</body>
+</html>
