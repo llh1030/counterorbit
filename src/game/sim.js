@@ -175,22 +175,34 @@
       }
     }
 
-    /* 扫荡光束：相邻光束交替覆盖「内两条 / 外两条」，方向与速度也交替，
-     * 保证任何时刻至少有一条轨道是安全的。 */
+    /* 扫荡光束：整组光束「同向同速刚体旋转」+「等分摆放」，相邻光束交替覆盖「内两条 / 外两条」。
+     *
+     * 公平性铁律：任意角度上最多只有一束光束生效 → 最多覆盖两条轨道 → 永远至少留一条安全的。
+     *   - 同向同速：任意两束的夹角恒等于初始夹角，永远不会对齐。
+     *     （早期版本每束用不同角速度，相邻 span 的两束会周期性对齐，
+     *       并集覆盖全部三条轨道，玩家被夹在中间无路可躲。）
+     *   - 等分摆放：最小夹角 = TAU / n（3 束时 2.09rad），远大于危险窗口半宽
+     *     (PLAYER_R + BEAM.half) / RINGS[0] ≈ 0.13rad，两束不可能同时威胁同一个角度。
+     *     注意 n 必须远小于 TAU / 0.26 ≈ 24，当前关卡表最多 3 束。 */
     function placeBeams(n, list) {
+      if (n <= 0) return;
+      // 整组共用一个角速度：光束越多转得越快（1 束 0.55 / 2 束 0.75 / 3 束 0.95），方向随机
+      const w = CO.BEAM.speed[Math.min(n, CO.BEAM.speed.length) - 1] * (rnd() < 0.5 ? -1 : 1) * S.tierMul;
+      // 挑一个基准角，尽量让所有光束都不落在玩家正前方；做不到就取「落在正前方的光束数」最少的那个。
+      // 3 束时前方窗口（3.4rad）比间距（2.09rad）宽，不可能全部避开——光束有 ARM_TIME 预警兜底。
+      let base = 0, bestBad = Infinity;
+      for (let guard = 0; guard < 30; guard++) {
+        const b = rnd() * TAU;
+        let bad = 0;
+        for (let i = 0; i < n; i++) if (inFrontOfPlayer(wrap(b + (i / n) * TAU), 2.4, 1.0)) bad++;
+        if (bad < bestBad) { bestBad = bad; base = b; }
+        if (bad === 0) break;
+      }
       for (let i = 0; i < n; i++) {
-        const span = i % 2 === 0 ? [0, 1] : [1, 2];
-        const w = CO.BEAM.speed[i % CO.BEAM.speed.length] * (i % 2 === 0 ? 1 : -1) * S.tierMul;
-        let angle = rnd() * TAU;
-        for (let guard = 0; guard < 30; guard++) {
-          let ok = !inFrontOfPlayer(angle, 2.4, 1.0);
-          for (let j = 0; j < list.length && ok; j++) {
-            if (list[j].type === 'beam' && angDiff(list[j].angle, angle) < 1.2) ok = false;
-          }
-          if (ok) break;
-          angle = rnd() * TAU;
-        }
-        list.push({ type: 'beam', ring: -1, angle, w, span, r: 0, state: 'idle' });
+        list.push({
+          type: 'beam', ring: -1, angle: wrap(base + (i / n) * TAU), w,
+          span: i % 2 === 0 ? [0, 1] : [1, 2], r: 0, state: 'idle',
+        });
       }
     }
 
