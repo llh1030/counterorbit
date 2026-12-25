@@ -2,6 +2,7 @@ node_modules/
 release/
 release2/
 release3/
+release4/
 *.log
 .DS_Store
 steam_appid.txt

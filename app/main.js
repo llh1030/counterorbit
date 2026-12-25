@@ -100,16 +100,20 @@ ipcMain.on('co:is-fullscreen', function (e) {
 ipcMain.handle('co:quit', function () { app.quit(); });
 
 /* ---------- 自己分发时的更新检查 ----------
- * 更新源：GitHub Releases 上的 latest.json 资产。地址固定，之后每次发版都不用改
- * （只要把新的 latest.json 传到最新那个 Release 上，releases/latest/download 会自动指向它）。
+ * 更新源：腾讯云 COS 上的 latest.json（国内访问稳定）。地址固定，之后每次发版都不用改代码
+ * —— 只需用新的 latest.json 覆盖 COS 上同名文件即可。
  *   { "version": "1.2.0", "url": "https://.../CounterOrbit-1.2.0-x64.exe", "notes": "更新内容" }
  * 留空 = 关闭更新检查（设置里的按钮也会隐藏）。也可以用环境变量 CO_UPDATE_FEED 覆盖。
  * 只做「检查 + 打开下载链接」：玩家下载安装包后覆盖安装，存档在 userData 里不会丢。
+ * 安装包本身仍放在 GitHub Releases —— latest.json 里的 url 指向它。
  *
- * ⚠️ 不要改用 raw.githubusercontent.com 放 latest.json：实测该域名在本机直连失败
- * （curl 返回 000、Electron 的 net.request 15s 超时），而 releases 域名会自动跟随重定向、稳定 200。 */
+ * 选 COS 而非 GitHub Releases 的原因（2026-12-25 实测）：
+ *   - github.com 在国内时通时断（本机出现过 HTTP 000 / TLS 中断），更新检查会时灵时不灵；
+ *   - raw.githubusercontent.com 更糟：curl 返回 000、Electron net.request 15s 超时。
+ *   COS 默认域名实测 0.97s 返回 200、Content-Type: application/json。
+ *   注意 COS 会带 `x-cos-force-download: true`，但那只影响浏览器（打开变下载），不影响读取正文。 */
 const UPDATE_FEED = process.env.CO_UPDATE_FEED ||
-  'https://github.com/llh1030/counterorbit/releases/latest/download/latest.json';
+  'https://counterorbit-update-1578718313.cos.ap-guangzhou.myqcloud.com/latest.json';
 
 ipcMain.handle('co:version', function () { return PKG.version; });
 ipcMain.handle('co:update-enabled', function () { return !!UPDATE_FEED; });
@@ -135,7 +139,9 @@ ipcMain.handle('co:check-update', function () {
       res.on('end', function () {
         try {
           const j = JSON.parse(body);
-          finish({ ok: true, current: app.getVersion(), latest: String(j.version || ''), url: String(j.url || ''), notes: String(j.notes || '') });
+          // 用 PKG.version 而不是 app.getVersion()：后者在非打包运行（npm start / e2e）时
+          // 返回的是 Electron 版本号（45.8.2），会让版本比较整个失真。co:version 也是取 PKG.version。
+          finish({ ok: true, current: PKG.version, latest: String(j.version || ''), url: String(j.url || ''), notes: String(j.notes || '') });
         } catch (err) { finish({ ok: false, reason: 'bad json' }); }
       });
     });
