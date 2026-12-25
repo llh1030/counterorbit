@@ -64,8 +64,11 @@ const PAGE_SCRIPT = `(async () => {
   const c = document.getElementById('game');
   out.canvas = c.width + 'x' + c.height;
   out.version = document.getElementById('app-version').textContent;
+  // 更新源：按「是否配置了 UPDATE_FEED」自适应，两种状态都要自洽
+  out.updateEnabled = await window.co.updateEnabled();
   out.updateBtnHidden = document.getElementById('btn-update').classList.contains('gone');
   out.updateScreens = document.querySelectorAll('.screen[data-screen="update"]').length;
+  try { out.updateCheck = await window.co.checkUpdate(); } catch (e) { out.updateCheck = { ok: false, reason: 'throw: ' + e }; }
   return out;
 })()`;
 
@@ -93,7 +96,18 @@ app.whenReady().then(async function () {
     check('全屏状态接口', out.fullscreen);
     check('画布尺寸', /^\d+x\d+$/.test(out.canvas), out.canvas);
     check('标题页显示版本号', /^\d+\.\d+\.\d+$/.test(out.version), out.version);
-    check('未配置更新源时隐藏「检查更新」', out.updateBtnHidden === true && out.updateScreens === 1);
+    // 更新源：按钮显隐必须与「是否配置了 UPDATE_FEED」一致
+    check('「检查更新」按钮显隐与更新源配置一致',
+      out.updateBtnHidden === !out.updateEnabled && out.updateScreens === 1,
+      (out.updateEnabled ? '已配置 → 按钮可见' : '未配置 → 按钮隐藏'));
+    if (out.updateEnabled) {
+      // 不要求联网成功（发布 Release 前会是 404），只要求返回结构正确、失败时给出原因
+      const r = out.updateCheck || {};
+      const shapeOk = typeof r.ok === 'boolean' &&
+        (r.ok ? (typeof r.latest === 'string' && /^https:\/\//i.test(r.url || '')) : typeof r.reason === 'string');
+      check('更新检查返回结构正确', shapeOk,
+        r.ok ? `远端 ${r.latest} / 当前 ${r.current}` : `未取得新版（${r.reason}）`);
+    }
     check('存档文件已落盘', fs.existsSync(path.join(userData, 'save.json')), path.join(userData, 'save.json'));
     check('无脚本错误', errors.length === 0, errors.slice(0, 3).join(' | '));
   } catch (err) {

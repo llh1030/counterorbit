@@ -99,12 +99,17 @@ ipcMain.on('co:is-fullscreen', function (e) {
 
 ipcMain.handle('co:quit', function () { app.quit(); });
 
-/* ---------- 自己分发时的更新检查（可选） ----------
- * 在这里填一个 HTTPS 静态地址，指向一个 latest.json：
+/* ---------- 自己分发时的更新检查 ----------
+ * 更新源：GitHub Releases 上的 latest.json 资产。地址固定，之后每次发版都不用改
+ * （只要把新的 latest.json 传到最新那个 Release 上，releases/latest/download 会自动指向它）。
  *   { "version": "1.2.0", "url": "https://.../CounterOrbit-1.2.0-x64.exe", "notes": "更新内容" }
  * 留空 = 关闭更新检查（设置里的按钮也会隐藏）。也可以用环境变量 CO_UPDATE_FEED 覆盖。
- * 只做「检查 + 打开下载链接」：玩家下载安装包后覆盖安装，存档在 userData 里不会丢。 */
-const UPDATE_FEED = process.env.CO_UPDATE_FEED || '';
+ * 只做「检查 + 打开下载链接」：玩家下载安装包后覆盖安装，存档在 userData 里不会丢。
+ *
+ * ⚠️ 不要改用 raw.githubusercontent.com 放 latest.json：实测该域名在本机直连失败
+ * （curl 返回 000、Electron 的 net.request 15s 超时），而 releases 域名会自动跟随重定向、稳定 200。 */
+const UPDATE_FEED = process.env.CO_UPDATE_FEED ||
+  'https://github.com/llh1030/counterorbit/releases/latest/download/latest.json';
 
 ipcMain.handle('co:version', function () { return PKG.version; });
 ipcMain.handle('co:update-enabled', function () { return !!UPDATE_FEED; });
