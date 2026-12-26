@@ -1,15 +1,11 @@
-# 逆轨 COUNTERORBIT · 更新日志
+# 逆轨 COUNTERORBIT 桌面版 · 更新日志
 
-记录《逆轨 COUNTERORBIT》每次版本变更。项目有两条分发线，分别按版本号倒序排列：
+记录**桌面版《逆轨 COUNTERORBIT》**（Electron + Canvas 2D）每次版本变更，按版本号倒序排列。
+版本号见 `package.json`，安装包通过 GitHub Releases 分发，日期均为 2026 年，提交哈希可在 `git log` 中核对。
 
-- **桌面版**：Electron + Canvas 2D，通过 GitHub Releases 分发，版本号见 `package.json`
-- **抖音 PC 端**：基于同一套核心玩法改写的抖音小站互动内容，版本号由抖音小站 CLI 自动递增
-
-日期均为 2026 年。提交哈希可在 `git log` 中核对。
+抖音小站互动内容的版本记录见 `../co-douyin/CHANGELOG.md`。
 
 ---
-
-## 桌面版（Electron）
 
 ### 1.1.2 · 2026-12-25
 
@@ -47,7 +43,7 @@
 - 逻辑层与渲染层分离：`sim.js` 纯数据无 DOM，可在 Node 中直接运行；固定 120 Hz 步进与渲染解耦。
 - 工具链：`smoke`（逻辑冒烟，1350 局）/ `e2e`（端到端）/ `shot`（截图）/ `make-icon`。
 - 内置轻量更新检查（当时 `UPDATE_FEED` 留空、功能关闭）与可选 Steamworks 接口。
-- 补齐 `LICENSE`、` .gitattributes`、`.gitignore`，README 增加 GitHub Releases 发版流程。
+- 补齐 `LICENSE`、`.gitattributes`、`.gitignore`，README 增加 GitHub Releases 发版流程。
 
 **Fairness / 稳定性**
 - `wouldSeal()` 公平性铁律防止静止雷封死；`spawnShard` 两轮失败自动拆掉一颗静止雷防软锁；存档 v1→v2 自动合并。
@@ -56,53 +52,9 @@
 
 ---
 
-## 抖音 PC 端互动内容（抖音小站）
-
-草稿任务 ID：`7723486894658702131`（AppID `ttba87cc3a25af2b1221`），**尚未投稿**。手机端草稿 `7723480824003398451` 因真机操作体验不佳已放弃投稿。
-
-### 0.0.4 · 2026-12-26
-
-**Fixed**
-- 受击全屏红色特效常驻：渲染器 `flashA` 由 `R.tick(dt)` 衰减，转换工程此前只调 `R.draw()` 漏掉 `R.tick()`，碰一次雷后红闪、震屏与粒子全部卡住。在场景 `update(dt)` 中补齐 `R.tick(dt)`。
-
-**验证**：暂停态注入一次 `hit`，背景 RGB 基线 `(14.1, 17.7, 32.7)` → 受击 `(26.7, 21.3, 34.4)` → 700ms 后回到基线；`pack-pc` 0 error。
-
----
-
-### 0.0.3 · 2026-12-26
-
-**Changed**
-- 选关页按本地桌面版 1:1 重画到 Canvas：恢复左栏关卡列表 + 中央星球轨道 + 右栏大编号、关卡详情、障碍标签、三档速度卡与「开始 Enter」按钮；左右压暗遮罩改为初始化预渲染平滑渐变。
-- 补齐原版选关键盘导航（`↑↓`/`WS` 选关、`←→`/`AD` 速度、`Q/E` 换章、`Enter/Space` 开始、`Esc` 返回）。
-
-**Fixed**
-- 延续 0.0.2 的画幅裁切修复，替换掉移动端简化菜单导致的右下角留空。
-
----
-
-### 0.0.2 · 2026-12-26
-
-**Fixed**
-- 门户预览中选关页顶部「选择关卡」与底部「返回」按钮被裁切、画面偏移：宿主视口换算出的安全区超出 1280×720 设计画幅，画布缓冲区又按 `window.innerWidth` 分配导致拉伸。
-- `computeRegions()` 将视口与设计画幅求交集；`applyCanvasSize()` 改用 `canvas.getBoundingClientRect()` 的真实显示矩形。
-
-**验证**：4 种视口 × 2 种安全区回归截图；官方 `preview-pc` 启动/切页/稳定性全过。
-
----
-
-### 0.0.1 · 2026-12-26
-
-**Added**
-- 抖音 PC 端互动内容首次上传：保留原版完整键鼠映射（Space/J 逆轨、A/D/方向键换轨、Shift/K 过载、Esc/P 暂停、左键逆轨、右键过载），移除移动端虚拟按键与移动版 SDK。
-- 复用画布菜单、37 个离线烘焙 MP3、Feed/详情双场景与云存档；横版封面 1280×720。
-
-**说明**：该版本在门户预览中发现选关页裁切，已由 0.0.2 修复并续传。
-
----
-
 ## 后续发版时如何追加
 
-在对应分发线顶部插入新条目，格式：
+在新版本顶部插入条目，格式：
 
 ```markdown
 ### X.Y.Z · YYYY-MM-DD
@@ -113,4 +65,4 @@
 **验证**：关键测试结论
 ```
 
-桌面版发版流程见 README「自己分发与更新」；抖音 PC 端流程为 `pack-pc` → `preview-pc` → `upload-pc` → 用户确认 `publish`。投稿后作品不可再换包，需以 `upload-pc --new` 建新任务。
+桌面版发版流程见 README「自己分发与更新」：改版本号 → 打包 → 新建 GitHub Release 传 exe → 覆盖 COS 上的 `latest.json`（代码不用改）。
