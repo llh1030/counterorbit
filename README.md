@@ -139,44 +139,42 @@ AI 演示与玩家走的是同一条输入通道。
 
 ## 自己分发与更新（不走 Steam）
 
-更新源用 **GitHub Releases**：把 `latest.json` 作为 release 资产上传，游戏读它判断有没有新版。
+更新源用 **腾讯云 COS 默认域名**（公有读私有写，无需备案与自有域名）：
+
+```
+https://counterorbit-update-1578718313.cos.ap-guangzhou.myqcloud.com/latest.json
+```
+
+`app/main.js` 的 `UPDATE_FEED` 已填死这个固定地址，之后每次发版都不用改代码。
 
 ### 发版步骤
 
-1. 改 `package.json` 的 `version`（例如 `1.2.0`），跑 `npm run dist` 产出 `release/CounterOrbit-1.2.0-x64.exe`。
-2. 在 GitHub 上打 tag `v1.2.0` 并创建 Release，上传两个资产：
-   - `CounterOrbit-1.2.0-x64.exe`
-   - `latest.json`：
-     ```json
-     {
-       "version": "1.2.0",
-       "url": "https://github.com/llh1030/counterorbit/releases/download/v1.2.0/CounterOrbit-1.2.0-x64.exe",
-       "notes": "这一版修了什么"
-     }
-     ```
-3. `latest.json` 里的 `version` 必须与 `package.json` 一致（前者决定安装包文件名）。
+1. 改 `package.json` 的 `version`（例如 `1.2.0`），重新打包产出 `CounterOrbit-1.2.0-x64.exe`。
+2. 在 GitHub 上打 tag `v1.2.0` 并创建 Release，上传 `CounterOrbit-1.2.0-x64.exe`。
+3. 把 COS 上的 `latest.json` 覆盖为：
+   ```json
+   {
+     "version": "1.2.0",
+     "url": "https://github.com/llh1030/counterorbit/releases/download/v1.2.0/CounterOrbit-1.2.0-x64.exe",
+     "notes": "这一版修了什么"
+   }
+   ```
+   `latest.json` 的 `version` 必须与 `package.json` 一致。
 
-### 启用更新检查
-
-把 `app/main.js` 里的 `UPDATE_FEED` 填成下面这个**固定地址**（之后每次发版都不用改）：
-
-```js
-const UPDATE_FEED = process.env.CO_UPDATE_FEED ||
-  'https://github.com/llh1030/counterorbit/releases/latest/download/latest.json';
-```
-
-改完重新 `npm run dist`。本地测试不用改代码，直接用环境变量覆盖：
+本地测试可用环境变量覆盖更新源，不用改代码：
 
 ```bash
-set CO_UPDATE_FEED=https://github.com/llh1030/counterorbit/releases/latest/download/latest.json
+set CO_UPDATE_FEED=https://counterorbit-update-1578718313.cos.ap-guangzhou.myqcloud.com/latest.json
 npm start
 ```
 
-> **⚠️ 不要用 `raw.githubusercontent.com` 放 `latest.json`。** 实测（Electron 45.8.2）该域名在部分网络下直连失败：curl 返回 HTTP 000，Electron 的 `net.request` 15 秒超时。而 `github.com/…/releases/latest/download/…` 会自动跟随重定向、稳定返回 200，带 `?t=` 缓存破坏参数也正常。release 上没有这个资产时返回 404，游戏会走「检查失败」分支，不会崩。
+> **为什么不用 `raw.githubusercontent.com` 放 `latest.json`？** 实测（Electron 45.8.2）该域名在部分网络下直连失败：curl 返回 HTTP 000、Electron `net.request` 15 秒超时；`github.com/…/releases/latest/download/…` 虽可用，但国内访问时通时断。COS 默认域名实测 0.97s 返回 200 且带 `application/json`（`x-cos-force-download: true` 只影响浏览器打开方式，不影响程序读取正文）。
 
-之后：游戏启动两秒后静默检查一次，发现更新的版本就弹「发现新版本」面板（下载 / 稍后）；点下载会用系统浏览器打开链接，玩家覆盖安装即可，存档在 `%APPDATA%/CounterOrbit` 不受影响。设置里还有「检查更新」按钮。`UPDATE_FEED` 留空时整个功能关闭（按钮隐藏）。
+游戏启动两秒后静默检查一次，发现更新的版本就弹「发现新版本」面板（下载 / 稍后）；点下载会用系统浏览器打开链接，玩家覆盖安装即可，存档在 `%APPDATA%/CounterOrbit` 不受影响。设置里还有「检查更新」按钮。
 
-未签名的安装包，玩家下载后 Windows 会弹 SmartScreen 提示；更新检查本身不校验签名（它只读一个 JSON、打开一个 https 链接）。想要 electron-updater 那种静默自动更新，需要代码签名证书。
+未签名的安装包，玩家下载后 Windows 会弹 SmartScreen 提示；更新检查本身不校验签名（只读一个 JSON、打开一个 https 链接）。想要 electron-updater 那种静默自动更新，需要代码签名证书。
+
+版本变更明细见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 已知限制
 
